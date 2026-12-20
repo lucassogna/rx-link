@@ -21,8 +21,57 @@ function demo(){
  }
  return m
 }
-const defaults=()=>({p:D.params.slice(),law:0,film:0,mix:.8,field:0,lab:D.labDefaults.slice(),ratio:0,zoom:1,x:.5,y:.5})
-let s=defaults(),src=demo(),video=false,playing=false,frame=0,compare=false,page=0,past=[],future=[],raf,origin,overlay=false,recording=false,dirty=true
+const baseLayer=[0,0,0,0,0,0,0,0,0,0,0,0,0,.5,.5,.32,.55,0,0,1],identity=[0,.25,.5,.75,1]
+const neutral=[...baseLayer,...baseLayer,...baseLayer,...identity,...identity,...identity,...identity]
+let layer=0,channel=0
+function switcher(names,key,action){
+ const el=document.createElement('div');el.className='strip';panel.append(el)
+ names.forEach((v,i)=>btn(el,v,()=>{action(i);ui()},i===key))
+}
+function light(){
+ switcher(['Global','Mask A','Mask B'],layer,i=>layer=i)
+ const a=s.grade,k=20*layer,m=a[k+12]
+ if(layer){
+  choices(['Off','Radial','Linear','Luma'],m,i=>a[k+12]=i)
+  if(!m)return
+  note(m===3?'Target a brightness range.':'Drag on the image to position this mask.')
+  choices(['Normal','Inverted'],a[k+18],i=>a[k+18]=i)
+  slider('Opacity',a,k+19)
+  slider(m===3?'Target':'Center X',a,k+13)
+  if(m!==3)slider('Center Y',a,k+14)
+  slider(m===2?'Width':'Radius',a,k+15,[.01,1.5])
+  slider('Feather',a,k+16)
+  if(m===2)slider('Angle',a,k+17,[-180,180],1)
+ }
+ ;['Whites','Blacks','Exposure (EV)','Contrast','Shadows','Highlights','Saturation','Temperature','Tint','Highlight red','Highlight green','Highlight blue'].forEach((v,i)=>slider(v,a,k+i,i===2?[-4,4]:[-1,1]))
+ btn(panel,'Reset layer',()=>change(()=>a.splice(k,20,...baseLayer)))
+}
+function curves(){
+ switcher(['RGB','Red','Green','Blue'],channel,i=>channel=i)
+ const k=60+5*channel,chart=document.createElement('canvas')
+ chart.width=660;chart.height=310;chart.style='width:100%;height:155px;position:static;display:block;margin:10px 0;touch-action:none'
+ panel.append(chart)
+ const pen=chart.getContext('2d')
+ function paint(){
+  pen.clearRect(0,0,660,310);pen.beginPath()
+  for(let i=0;i<5;i++){pen.moveTo(10+160*i,10);pen.lineTo(10+160*i,300);pen.moveTo(10,10+72.5*i);pen.lineTo(650,10+72.5*i)}
+  pen.lineWidth=2;pen.strokeStyle='#45434a';pen.stroke();pen.beginPath()
+  const color=['#efb6c8','#ff7569','#84d49a','#73a3fc'][channel]
+  for(let i=0;i<5;i++){let x=10+i*160,y=300-290*s.grade[k+i];pen.lineTo(x,y);pen.fillStyle=color;pen.fillRect(x-7,y-7,14,14)}
+  pen.strokeStyle=color;pen.lineWidth=4;pen.stroke()
+ }
+ let n
+ function move(e){let b=chart.getBoundingClientRect();s.grade[k+n]=Math.max(0,Math.min(1,Math.round((300-(e.clientY-b.top)*310/b.height)/2.9)/100));paint();sync()}
+ chart.onpointerdown=e=>{let b=chart.getBoundingClientRect();n=Math.round(4*(e.clientX-b.left)/b.width);push();chart.setPointerCapture(e.pointerId);move(e)}
+ chart.onpointermove=e=>{if(chart.hasPointerCapture(e.pointerId))move(e)}
+ chart.onlostpointercapture=()=>ui()
+ paint()
+ btn(panel,'Reset curve',()=>change(()=>s.grade.splice(k,5,...identity)))
+ for(let i=0;i<5;i++)slider('Input '+i*25+'%',s.grade,k+i)
+ panel.oninput=paint
+}
+const defaults=()=>({grade:neutral.slice(),p:D.params.slice(),law:0,film:0,mix:.8,field:0,lab:D.labDefaults.slice(),ratio:0,zoom:1,x:.5,y:.5})
+let s=defaults(),src=demo(),video=false,playing=false,frame=0,compare=false,page=7,past=[],future=[],raf,origin,overlay=false,recording=false,dirty=true
 s.p[0]=.23;s.p[1]=1.7
 function render(limit=recording?1920:1440){
  let w=src.videoWidth||src.width,h=src.videoHeight||src.height,r=[w/h,1,.8,1.5,2/3,16/9,9/16,2.39][s.ratio],a=Math.min(w,h*r)/s.zoom,b=a/r,f=Math.min(1,limit/Math.max(a,b))
@@ -32,7 +81,7 @@ function render(limit=recording?1920:1440){
  if(dirty||video){g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,src);dirty=false}
  g.viewport(0,0,W,H);g.uniform2f(u('sz'),W,H);g.uniform4f(u('crop'),(1-a/w)*s.x,(1-b/h)*s.y,a/w,b/h)
  let profile=D.profiles[s.film].map((v,i)=>D.profiles[0][i]*(1-s.mix)+v*s.mix)
- g.uniform1fv(u('p[0]'),[...s.p,frame,s.law,+overlay,...profile,0,0,0,0,s.field,...s.lab]);g.uniform1i(u('compare'),+compare);g.drawArrays(g.TRIANGLES,0,3)
+ g.uniform1fv(u('p[0]'),[...s.p,frame,s.law,+overlay,...profile,0,0,0,0,s.field,...s.lab,...s.grade,+s.grade.some((x,i)=>x!==neutral[i])]);g.uniform1i(u('compare'),+compare);g.drawArrays(g.TRIANGLES,0,3)
 }
 function stop(){playing=false;cancelAnimationFrame(raf);if(video)src.pause();$('#play').textContent=video?'▷ Play':'▷ Animate'}
 function loop(t){if(!playing)return;frame=Math.floor((video?src.currentTime:(t-origin)/1000)*24);if(video)$('#seek').value=src.currentTime;render();raf=requestAnimationFrame(loop)}
@@ -55,7 +104,7 @@ $('#file').onchange=async e=>{
  ui()
  }catch{URL.revokeObjectURL(url);message('File too large or unsupported. Try JPEG or MP4.')}
 }
-const panel=$('#panel'),tabs=['Lab','Grain','Glitch','Motion','Crop','Film','Look']
+const panel=$('#panel'),tabs=['Lab','Grain','Glitch','Motion','Crop','Film','Look','Light','Curves']
 function sync(){ $('#undo').disabled=!past.length;$('#redo').disabled=!future.length;$('#before').classList.toggle('on',compare);render()}
 function push(){past.push(structuredClone(s));if(past.length>80)past.shift();future=[];compare=false}
 function change(fn){push();fn();ui()}
@@ -107,7 +156,10 @@ function filmPicker(){
 }
 function ui(){
  panel.replaceChildren();$('nav').replaceChildren()
- tabs.forEach((v,i)=>btn($('nav'),v,()=>{page=i;compare=false;panel.scrollTop=0;ui()},page===i))
+ panel.oninput=null
+ if(page===7)light()
+ if(page===8)curves()
+ ;[7,8,0,1,2,3,4,5,6].forEach(i=>btn($('nav'),tabs[i],()=>{page=i;compare=false;panel.scrollTop=0;ui()},page===i))
  if(page===0){choices(D.fields,s.field,field);note(D.fieldHints[s.field]);if(s.field)D.labNames.forEach((v,i)=>slider(v,s.lab,i,D.labRanges[i],i===5?1:.01))}
  if(page===1||page===2){choices(D.presets,-1,i=>{s.p=Object.assign(D.params.slice(),D.changes[i]);s.law=[0,3,0,1,2,1][i]});if(page===1)choices(D.laws,s.law,i=>s.law=i)}
  if(page>=1&&page<=3)for(let i=[0,0,15,27][page];i<[0,15,27,32][page];i++)slider(D.names[i],s.p,i,D.ranges[i],[22,28,29].includes(i)?1:.01)
@@ -115,7 +167,7 @@ function ui(){
  if(page===5){filmPicker();slider('Intensity',s,'mix');note('RX Link is an independent creative photography project. All film simulations are artistic interpretations. All trademarks belong to their respective owners. No affiliation or endorsement is implied.')}
  if(page===6){
  btn(panel,'Save look',()=>{localStorage.rxlook=JSON.stringify(s);message('Look saved in this browser.')})
- btn(panel,'Load look',()=>change(()=>{let {x,y,zoom,ratio}=s;s={...JSON.parse(localStorage.rxlook),x,y,zoom,ratio}})).disabled=!localStorage.rxlook
+ btn(panel,'Load look',()=>change(()=>{let {x,y,zoom,ratio}=s;s={...defaults(),...JSON.parse(localStorage.rxlook),x,y,zoom,ratio}})).disabled=!localStorage.rxlook
  note('Privacy · RX Link processes files on your device. Save look stores your settings in this browser. GitHub Pages logs IP addresses for security.')
  let link=document.createElement('a');link.href='https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement';link.textContent='GitHub privacy';link.target='_blank';link.rel='noopener noreferrer';panel.append(link)
  btn(panel,'Reset all',()=>change(()=>{s=defaults();frame=0}))
@@ -124,8 +176,10 @@ function ui(){
  sync()
 }
 $('#dice').onclick=()=>change(()=>{page=0;field(1+Math.floor(Math.random()*9));s.p[28]=Math.floor(Math.random()*9999);s.p[0]=.05+Math.random()*.23;s.p[15]=Math.random()*12-6;s.p[25]=s.p[27]=0;s.lab[3]=Math.random()*1.8-.9;s.lab[8]=Math.random()*360-180})
-function point(e){let b=c.getBoundingClientRect();s.lab[6]=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));s.lab[7]=Math.max(0,Math.min(1,(e.clientY-b.top)/b.height));sync()}
-c.onpointerdown=e=>{if(!page&&s.field===7){push();c.setPointerCapture(e.pointerId);point(e)}}
+function point(e){let b=c.getBoundingClientRect()
+ if(page===7){s.grade[20*layer+13]=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));s.grade[20*layer+14]=Math.max(0,Math.min(1,(e.clientY-b.top)/b.height));sync();return}
+ s.lab[6]=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));s.lab[7]=Math.max(0,Math.min(1,(e.clientY-b.top)/b.height));sync()}
+c.onpointerdown=e=>{if((!page&&s.field===7)||(page===7&&layer&&[1,2].includes(s.grade[20*layer+12]))){push();c.setPointerCapture(e.pointerId);point(e)}}
 c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))point(e)}
 c.onlostpointercapture=()=>ui()
 function ready(blob,ext){
