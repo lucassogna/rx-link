@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s),c=$('canvas'),out=$('#out'),g=c.getContext('webgl2',{preserveDrawingBuffer:true,alpha:false,antialias:false})
 function btn(parent,name,fn,on=false){let b=document.createElement('button');b.textContent=name;b.onclick=fn;if(on)b.className='on';parent.append(b);return b}
-function message(t){out.textContent=t;btn(out,'Chiudi',()=>out.close());if(!out.open)out.showModal()}
-if(!g){message('WebGL 2 non disponibile. Prova ad aprire il link in Safari.');throw Error('WebGL2')}
+function message(t){out.textContent=t;btn(out,'Close',()=>out.close());if(!out.open)out.showModal()}
+if(!g){message('WebGL 2 unavailable. Try opening the link in Safari.');throw Error('WebGL2')}
 const pr=g.createProgram()
 function shader(type,code){let sh=g.createShader(type);g.shaderSource(sh,code);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS)){message(g.getShaderInfoLog(sh));throw Error('shader')}g.attachShader(pr,sh)}
 shader(g.VERTEX_SHADER,'#version 300 es\nout vec2 tex;void main(){tex=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(tex*2.-1.,0.,1.);}')
@@ -34,10 +34,10 @@ function render(limit=recording?1920:1440){
  let profile=D.profiles[s.film].map((v,i)=>D.profiles[0][i]*(1-s.mix)+v*s.mix)
  g.uniform1fv(u('p[0]'),[...s.p,frame,s.law,+overlay,...profile,0,0,0,0,s.field,...s.lab]);g.uniform1i(u('compare'),+compare);g.drawArrays(g.TRIANGLES,0,3)
 }
-function stop(){playing=false;cancelAnimationFrame(raf);if(video)src.pause();$('#play').textContent=video?'▷ Play':'▷ Anima'}
+function stop(){playing=false;cancelAnimationFrame(raf);if(video)src.pause();$('#play').textContent=video?'▷ Play':'▷ Animate'}
 function loop(t){if(!playing)return;frame=Math.floor((video?src.currentTime:(t-origin)/1000)*24);if(video)$('#seek').value=src.currentTime;render();raf=requestAnimationFrame(loop)}
-async function start(){if(video)await src.play();playing=true;origin=performance.now()-frame*1000/24;$('#play').textContent='Ⅱ Pausa';raf=requestAnimationFrame(loop)}
-$('#play').onclick=()=>playing?stop():start().catch(()=>message('Video non riproducibile'))
+async function start(){if(video)await src.play();playing=true;origin=performance.now()-frame*1000/24;$('#play').textContent='Ⅱ Pause';raf=requestAnimationFrame(loop)}
+$('#play').onclick=()=>playing?stop():start().catch(()=>message('Cannot play this video'))
 $('#seek').oninput=e=>{stop();src.currentTime=+e.target.value}
 $('#openFile').onclick=()=>$('#file').click()
 $('#file').onchange=async e=>{
@@ -53,9 +53,9 @@ $('#file').onchange=async e=>{
  $('#tag').textContent=w+' × '+h;$('#seek').hidden=!v
  if(v){$('#seek').max=m.duration;$('#seek').value=0;m.onseeked=()=>{if(!playing&&src===m){frame=Math.floor(m.currentTime*24);render()}}}
  ui()
- }catch{URL.revokeObjectURL(url);message('File troppo grande o formato non supportato. Prova JPEG o MP4.')}
+ }catch{URL.revokeObjectURL(url);message('File too large or unsupported. Try JPEG or MP4.')}
 }
-const panel=$('#panel'),tabs=['Lab','Grana','Glitch','Moto','Crop','Film','Look']
+const panel=$('#panel'),tabs=['Lab','Grain','Glitch','Motion','Crop','Film','Look']
 function sync(){ $('#undo').disabled=!past.length;$('#redo').disabled=!future.length;$('#before').classList.toggle('on',compare);render()}
 function push(){past.push(structuredClone(s));if(past.length>80)past.shift();future=[];compare=false}
 function change(fn){push();fn();ui()}
@@ -88,11 +88,11 @@ const brands={
 }
 function filmPicker(){
  const select=document.createElement('select')
- select.setAttribute('aria-label','Profilo fotografico')
+ select.setAttribute('aria-label','Film profile')
  select.add(new Option(D.films[0],0))
  for(const [name,ids] of Object.entries(brands)){
   const group=document.createElement('optgroup')
-  group.label='Ispirati a '+name
+  group.label='Inspired by '+name
   for(const id of ids)group.append(new Option(D.films[id],id))
   select.append(group)
  }
@@ -111,15 +111,15 @@ function ui(){
  if(page===0){choices(D.fields,s.field,field);note(D.fieldHints[s.field]);if(s.field)D.labNames.forEach((v,i)=>slider(v,s.lab,i,D.labRanges[i],i===5?1:.01))}
  if(page===1||page===2){choices(D.presets,-1,i=>{s.p=Object.assign(D.params.slice(),D.changes[i]);s.law=[0,3,0,1,2,1][i]});if(page===1)choices(D.laws,s.law,i=>s.law=i)}
  if(page>=1&&page<=3)for(let i=[0,0,15,27][page];i<[0,15,27,32][page];i++)slider(D.names[i],s.p,i,D.ranges[i],[22,28,29].includes(i)?1:.01)
- if(page===4){choices(D.ratios,s.ratio,i=>s.ratio=i);slider('Zoom',s,'zoom',[1,6]);slider('Posizione X',s,'x');slider('Posizione Y',s,'y');btn(panel,'Ripristina ritaglio',()=>change(()=>Object.assign(s,{zoom:1,x:.5,y:.5,ratio:0})))}
- if(page===5){filmPicker();slider('Intensità',s,'mix');note('RX Link is an independent creative photography project. All film simulations are artistic interpretations. All trademarks belong to their respective owners. No affiliation or endorsement is implied.')}
+ if(page===4){choices(D.ratios,s.ratio,i=>s.ratio=i);slider('Zoom',s,'zoom',[1,6]);slider('Position X',s,'x');slider('Position Y',s,'y');btn(panel,'Reset crop',()=>change(()=>Object.assign(s,{zoom:1,x:.5,y:.5,ratio:0})))}
+ if(page===5){filmPicker();slider('Intensity',s,'mix');note('RX Link is an independent creative photography project. All film simulations are artistic interpretations. All trademarks belong to their respective owners. No affiliation or endorsement is implied.')}
  if(page===6){
- btn(panel,'Salva look',()=>{localStorage.rxlook=JSON.stringify(s);message('Look salvato in questo browser.')})
- btn(panel,'Richiama look',()=>change(()=>{let {x,y,zoom,ratio}=s;s={...JSON.parse(localStorage.rxlook),x,y,zoom,ratio}})).disabled=!localStorage.rxlook
- note('Privacy · RX Link elabora i file in questo browser e salva solo le impostazioni quando scegli Salva look. GitHub Pages registra gli indirizzi IP per sicurezza.')
- let link=document.createElement('a');link.href='https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement';link.textContent='Privacy GitHub';link.target='_blank';link.rel='noopener noreferrer';panel.append(link)
- btn(panel,'Azzera tutto',()=>change(()=>{s=defaults();frame=0}))
- note('Foto e video restano sul dispositivo. Per aggiungere RX Link alla Home su iPhone, apri Safari e scegli Share → Add to Home Screen.')
+ btn(panel,'Save look',()=>{localStorage.rxlook=JSON.stringify(s);message('Look saved in this browser.')})
+ btn(panel,'Load look',()=>change(()=>{let {x,y,zoom,ratio}=s;s={...JSON.parse(localStorage.rxlook),x,y,zoom,ratio}})).disabled=!localStorage.rxlook
+ note('Privacy · RX Link processes files on your device. Save look stores your settings in this browser. GitHub Pages logs IP addresses for security.')
+ let link=document.createElement('a');link.href='https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement';link.textContent='GitHub privacy';link.target='_blank';link.rel='noopener noreferrer';panel.append(link)
+ btn(panel,'Reset all',()=>change(()=>{s=defaults();frame=0}))
+ note('Photos and videos stay on your device. To install RX Link on iPhone, open Safari and choose Share → Add to Home Screen.')
  }
  sync()
 }
@@ -129,11 +129,11 @@ c.onpointerdown=e=>{if(!page&&s.field===7){push();c.setPointerCapture(e.pointerI
 c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))point(e)}
 c.onlostpointercapture=()=>ui()
 function ready(blob,ext){
- if(!blob?.size)return message('Esportazione fallita. Prova un file più piccolo.')
+ if(!blob?.size)return message('Export failed. Try a smaller file.')
  const file=new File([blob],'RX-Link.'+ext,{type:blob.type}),url=URL.createObjectURL(blob)
- out.replaceChildren();let a=document.createElement('a');a.download=file.name;a.href=url;a.textContent='Scarica '+ext.toUpperCase();out.append(a)
- if(navigator.canShare?.({files:[file]}))btn(out,'Condividi',()=>navigator.share({files:[file]}).catch(()=>{}),true)
- btn(out,'Chiudi',()=>out.close());out.onclose=()=>setTimeout(()=>URL.revokeObjectURL(url),30000)
+ out.replaceChildren();let a=document.createElement('a');a.download=file.name;a.href=url;a.textContent='Download '+ext.toUpperCase();out.append(a)
+ if(navigator.canShare?.({files:[file]}))btn(out,'Share',()=>navigator.share({files:[file]}).catch(()=>{}),true)
+ btn(out,'Close',()=>out.close());out.onclose=()=>setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 function still(type){
  try{render(Math.min(6500,Math.sqrt(15000000*Math.max(c.width/c.height,c.height/c.width))));if(c.width*c.height>15500000)render(3800)
@@ -149,16 +149,16 @@ async function movie(gray){
  rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:13000000})
  rec.ondataavailable=e=>chunks.push(e.data)
  rec.onstop=()=>{reset();ready(new Blob(chunks,{type:mimeType}),mimeType.split('/')[1])}
- out.textContent='Registrazione in corso… ';let finish=()=>{if(rec.state==='recording')rec.stop()}
- btn(out,'Termina',finish);out.oncancel=e=>{e.preventDefault();finish()}
+ out.textContent='Recording… ';let finish=()=>{if(rec.state==='recording')rec.stop()}
+ btn(out,'Finish',finish);out.oncancel=e=>{e.preventDefault();finish()}
  await start();rec.start();timer=setTimeout(finish,video?src.duration*1000:5000)
- }catch{reset();message('Registrazione non disponibile in questo browser. Puoi salvare un fotogramma.')}
+ }catch{reset();message('Recording unavailable in this browser. You can save a still frame.')}
 }
 $('#save').onclick=()=>{
  stop();compare=false;sync();out.replaceChildren();out.showModal()
  btn(out,'JPEG',()=>still('jpeg'),true);btn(out,'PNG',()=>still('png'))
- let p=document.createElement('p');p.textContent='Foto fino a 15 MP. Video senza audio in tempo reale, lato lungo fino a 1920 px. Mantieni aperta questa pagina.';out.append(p)
- if(window.MediaRecorder&&c.captureStream){btn(out,video?'Video':'Anima 5 s',()=>movie(false));btn(out,'Overlay grigio',()=>movie(true))}
- btn(out,'Chiudi',()=>out.close())
+ let p=document.createElement('p');p.textContent='Photos up to 15 MP. Videos record in real time without audio, up to 1920 px on the long side. Keep this page open.';out.append(p)
+ if(window.MediaRecorder&&c.captureStream){btn(out,video?'Video':'Animate 5 s',()=>movie(false));btn(out,'Gray overlay',()=>movie(true))}
+ btn(out,'Close',()=>out.close())
 }
 ui()
