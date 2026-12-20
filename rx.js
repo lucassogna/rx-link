@@ -70,7 +70,7 @@ function curves(){
  for(let i=0;i<5;i++)slider('Input '+i*25+'%',s.grade,k+i)
  panel.oninput=paint
 }
-const defaults=()=>({grade:neutral.slice(),p:D.params.slice(),law:0,film:0,mix:.8,field:0,lab:D.labDefaults.slice(),ratio:0,zoom:1,x:.5,y:.5})
+const defaults=()=>({focus:Array(3).fill([.5,.5,0,.65]).flat(),grade:neutral.slice(),p:D.params.slice(),law:0,film:0,mix:.8,field:0,lab:D.labDefaults.slice(),ratio:0,zoom:1,x:.5,y:.5})
 let s=defaults(),src=demo(),video=false,playing=false,frame=0,compare=false,page=7,past=[],future=[],raf,origin,overlay=false,recording=false,dirty=true
 s.p[0]=.23;s.p[1]=1.7
 function render(limit=recording?1920:1440){
@@ -81,7 +81,7 @@ function render(limit=recording?1920:1440){
  if(dirty||video){g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,src);dirty=false}
  g.viewport(0,0,W,H);g.uniform2f(u('sz'),W,H);g.uniform4f(u('crop'),(1-a/w)*s.x,(1-b/h)*s.y,a/w,b/h)
  let profile=D.profiles[s.film].map((v,i)=>D.profiles[0][i]*(1-s.mix)+v*s.mix)
- g.uniform1fv(u('p[0]'),[...s.p,frame,s.law,+overlay,...profile,0,0,0,0,s.field,...s.lab,...s.grade,+s.grade.some((x,i)=>x!==neutral[i])]);g.uniform1i(u('compare'),+compare);g.drawArrays(g.TRIANGLES,0,3)
+ g.uniform1fv(u('p[0]'),[...s.p,frame,s.law,+overlay,...profile,0,0,0,0,s.field,...s.lab,...s.grade,+s.grade.some((x,i)=>x!==neutral[i]),...s.focus]);g.uniform1i(u('compare'),+compare);g.drawArrays(g.TRIANGLES,0,3)
 }
 function stop(){playing=false;cancelAnimationFrame(raf);if(video)src.pause();$('#play').textContent=video?'▷ Play':'▷ Animate'}
 function loop(t){if(!playing)return;frame=Math.floor((video?src.currentTime:(t-origin)/1000)*24);if(video)$('#seek').value=src.currentTime;render();raf=requestAnimationFrame(loop)}
@@ -160,6 +160,12 @@ function ui(){
  if(page===7)light()
  if(page===8)curves()
  ;[7,8,0,1,2,3,4,5,6].forEach(i=>btn($('nav'),tabs[i],()=>{page=i;compare=false;panel.scrollTop=0;ui()},page===i))
+ if(page===1||page===2||(!page&&s.field)){
+  let k=page?(page-1)*4:8
+  note('Drag on image · Radius 0 = full frame')
+  slider('Radius',s.focus,k+2,[0,2]);slider('Feather',s.focus,k+3)
+  if(page){slider('Center X',s.focus,k);slider('Center Y',s.focus,k+1)}
+ }
  if(page===0){choices(D.fields,s.field,field);note(D.fieldHints[s.field]);if(s.field)D.labNames.forEach((v,i)=>slider(v,s.lab,i,D.labRanges[i],i===5?1:.01))}
  if(page===1||page===2){choices(D.presets,-1,i=>{s.p=Object.assign(D.params.slice(),D.changes[i]);s.law=[0,3,0,1,2,1][i]});if(page===1)choices(D.laws,s.law,i=>s.law=i)}
  if(page>=1&&page<=3)for(let i=[0,0,15,27][page];i<[0,15,27,32][page];i++)slider(D.names[i],s.p,i,D.ranges[i],[22,28,29].includes(i)?1:.01)
@@ -177,9 +183,10 @@ function ui(){
 }
 $('#dice').onclick=()=>change(()=>{page=0;field(1+Math.floor(Math.random()*9));s.p[28]=Math.floor(Math.random()*9999);s.p[0]=.05+Math.random()*.23;s.p[15]=Math.random()*12-6;s.p[25]=s.p[27]=0;s.lab[3]=Math.random()*1.8-.9;s.lab[8]=Math.random()*360-180})
 function point(e){let b=c.getBoundingClientRect()
+ if(page===1||page===2){let k=(page-1)*4;s.focus[k+2] ||= .5;s.focus[k]=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));s.focus[k+1]=Math.max(0,Math.min(1,(e.clientY-b.top)/b.height));sync();return}
  if(page===7){s.grade[20*layer+13]=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));s.grade[20*layer+14]=Math.max(0,Math.min(1,(e.clientY-b.top)/b.height));sync();return}
  s.lab[6]=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));s.lab[7]=Math.max(0,Math.min(1,(e.clientY-b.top)/b.height));sync()}
-c.onpointerdown=e=>{if((!page&&s.field===7)||(page===7&&layer&&[1,2].includes(s.grade[20*layer+12]))){push();c.setPointerCapture(e.pointerId);point(e)}}
+c.onpointerdown=e=>{if((!page&&s.field)||page===1||page===2||(page===7&&layer&&[1,2].includes(s.grade[20*layer+12]))){push();c.setPointerCapture(e.pointerId);point(e)}}
 c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))point(e)}
 c.onlostpointercapture=()=>ui()
 function ready(blob,ext){
