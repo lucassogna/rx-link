@@ -12,11 +12,11 @@ g.bindTexture(g.TEXTURE_2D,g.createTexture())
 for(let k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T,g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,k,k===g.TEXTURE_WRAP_S||k===g.TEXTURE_WRAP_T?g.CLAMP_TO_EDGE:g.LINEAR)
 function demo(){
  let m=document.createElement('canvas'),w=m.width=1800,h=m.height=1260,x=m.getContext('2d'),seed=14,r=()=>((seed=seed*16807%2147483647)/2147483647)
- let sky=x.createLinearGradient(0,0,0,940);['#454265','#b77387','#ffb695','#ffe0bc'].forEach((v,i)=>sky.addColorStop(i/3,v));x.fillStyle=sky;x.fillRect(0,0,w,h)
- x.fillStyle='#ffefc5';x.beginPath();x.arc(1120,485,199,0,7);x.fill()
+ let sky=x.createLinearGradient(0,0,0,940);['#292a2c','#717274','#b4b5b6','#e4e4e4'].forEach((v,i)=>sky.addColorStop(i/3,v));x.fillStyle=sky;x.fillRect(0,0,w,h)
+ x.fillStyle='#fafafa';x.beginPath();x.arc(1120,485,199,0,7);x.fill()
  for(let j=0;j<7;j++){
  let a=Array(2049).fill(0);for(let n=2048;n>1;n/=2)for(let i=n/2;i<2048;i+=n)a[i]=(a[i-n/2]+a[i+n/2])/2+(r()-.5)*Math.pow(n,.83)
- x.fillStyle=['#dc8e83','#c77679','#985771','#704562','#503653','#302640','#171729'][j]
+ x.fillStyle=['#aaa','#929292','#757575','#595959','#414141','#2a2a2a','#131313'][j]
  for(let i=0;i<w;i++){let y=475+104*j+a[i]+100*Math.sin(i/430+j*2);x.fillRect(i,y,1,h);if(j>=5&&r()<.32){let t=r()**3*95*(j-4);x.beginPath();x.moveTo(i,y-t);x.lineTo(i-t*.13,y+15);x.lineTo(i+t*.13,y+15);x.fill()}}
  }
  return m
@@ -28,12 +28,14 @@ function switcher(names,key,action){
  const el=document.createElement('div');el.className='strip';panel.append(el)
  names.forEach((v,i)=>btn(el,v,()=>{action(i);ui()},i===key))
 }
+let showMask=true,savingPhoto=false
 function light(){
- switcher(['Global','Mask A','Mask B'],layer,i=>layer=i)
+ switcher(['Global','Mask A','Mask B'],layer,i=>{layer=i;showMask=true})
  const a=s.grade,k=20*layer,m=a[k+12]
  if(layer){
-  choices(['Off','Radial','Linear','Luma','Square',...video?[]:['Subject','Background']],m===5&&a[k+18]?6:m,i=>{a[k+12]=Math.min(5,i);a[k+18]=+(i===6)})
+  choices(['Off','Radial','Linear','Luma','Square',...video?[]:['Subject','Background']],m===5&&a[k+18]?6:m,i=>{showMask=true;a[k+12]=Math.min(5,i);a[k+18]=+(i===6)})
   if(!m)return
+  btn(panel,showMask?'Hide mask':'Show mask',()=>{showMask=!showMask;ui()})
   if(m===5){
    note('Color selection · best on plain backgrounds. Tap the background to sample it. Adjust exposure to see the result.')
    slider('Tolerance',s.cuts[layer-1],'tol',[.02,.65])
@@ -64,7 +66,7 @@ function curves(){
   pen.clearRect(0,0,660,310);pen.beginPath()
   for(let i=0;i<5;i++){pen.moveTo(10+160*i,10);pen.lineTo(10+160*i,300);pen.moveTo(10,10+72.5*i);pen.lineTo(650,10+72.5*i)}
   pen.lineWidth=2;pen.strokeStyle='#45434a';pen.stroke();pen.beginPath()
-  const color=['#efb6c8','#ff7569','#84d49a','#73a3fc'][channel]
+  const color=['#f5f5f5','#ff7569','#84d49a','#73a3fc'][channel]
   for(let i=0;i<5;i++){let x=10+i*160,y=300-290*s.grade[k+i];pen.lineTo(x,y);pen.fillStyle=color;pen.fillRect(x-7,y-7,14,14)}
   pen.strokeStyle=color;pen.lineWidth=4;pen.stroke()
  }
@@ -159,8 +161,8 @@ function drawGuides(){
  }
  pen.beginPath()
  if(m===1)pen.arc(x+a/2,y+b/2,a/2,0,Math.PI*2);else pen.rect(x,y,a,b)
- if(!crop){pen.fillStyle='#efb6c82b';pen.fill()}
- pen.lineWidth=3;pen.strokeStyle='#0006';pen.stroke();pen.lineWidth=1.5;pen.strokeStyle='#fff';pen.stroke()
+
+ pen.lineWidth=1;pen.strokeStyle=crop?'#fff':'#ffffff99';pen.stroke()
  pen.fillStyle='#fff'
  for(let i of [x,x+a])for(let j of [y,y+b]){pen.beginPath();pen.arc(i,j,6,0,Math.PI*2);pen.fill()}
 }
@@ -175,7 +177,7 @@ function render(limit=recording?1920:1440){
  updateMatte(0);updateMatte(1)
  g.viewport(0,0,W,H);g.uniform2f(u('sz'),W,H);g.uniform4f(u('crop'),...box)
  let profile=D.profiles[s.film].map((v,i)=>D.profiles[0][i]*(1-s.mix)+v*s.mix)
- g.uniform1fv(u('p[0]'),[...s.p,frame,s.law,+overlay,...profile,0,0,0,0,s.field,...s.lab,...s.grade,+s.grade.some((x,i)=>x!==neutral[i]),...s.focus]);g.uniform1i(u('compare'),+compare);g.drawArrays(g.TRIANGLES,0,3);drawGuides()
+ g.uniform1fv(u('p[0]'),[...s.p,frame,s.law,+overlay,...profile,0,0,0,0,s.field,...s.lab,...s.grade,(showMask&&!savingPhoto&&!recording&&maskShape()?1+layer:+s.grade.some((x,i)=>x!==neutral[i])),...s.focus]);g.uniform1i(u('compare'),+compare);g.drawArrays(g.TRIANGLES,0,3);drawGuides()
 }
 function stop(){playing=false;cancelAnimationFrame(raf);if(video)src.pause();$('#play').textContent=video?'▷ Play':'▷ Animate'}
 function loop(t){if(!playing)return;frame=Math.floor((video?src.currentTime:(t-origin)/1000)*24);if(video)$('#seek').value=src.currentTime;render();raf=requestAnimationFrame(loop)}
@@ -253,7 +255,7 @@ function ui(){
  panel.oninput=null
  if(page===7)light()
  if(page===8)curves()
- ;[7,8,0,1,2,3,4,5,6].forEach(i=>btn($('nav'),tabs[i],()=>{page=i;compare=false;panel.scrollTop=0;ui()},page===i))
+ ;[7,8,0,1,2,3,4,5,6].forEach(i=>btn($('nav'),tabs[i],()=>{page=i;showMask=true;compare=false;panel.scrollTop=0;ui()},page===i))
  if(page===1||page===2||(!page&&s.field)){
   let k=page?(page-1)*4:8
   note('Drag on image · Radius 0 = full frame')
@@ -338,6 +340,7 @@ function dimensions(){
 }
 function still(type){
  if(exact&&(![pxW,pxH].every(n=>Number.isInteger(n)&&n>0&&n<=6500)||pxW*pxH>15000000)){message('Choose 1–6500 px per side, up to 15 MP.');return}
+ savingPhoto=true
  try{render(Math.min(6500,Math.sqrt(15000000*Math.max(c.width/c.height,c.height/c.width))));if(c.width*c.height>15500000)render(3800)
  let target=c
  if(exact){
@@ -345,7 +348,7 @@ function still(type){
   let ctx=target.getContext('2d'),z=Math.max(pxW/c.width,pxH/c.height)
   ctx.imageSmoothingQuality='high';ctx.drawImage(c,(pxW-c.width*z)/2,(pxH-c.height*z)/2,c.width*z,c.height*z)
  }
- target.toBlob(blob=>blob?ready(blob,type):message('Unable to export image.'),'image/'+type,.97)}finally{render()}
+ target.toBlob(blob=>blob?ready(blob,type):message('Unable to export image.'),'image/'+type,.97)}finally{savingPhoto=false;render()}
 }
 async function movie(gray){
  let rec,stream,timer,chunks=[]
